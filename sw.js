@@ -1,6 +1,6 @@
 // ===== 1) AYARLAR =====
 // Uygulama dosyaları değişince bu sürüm adını artır (v2, v3...) ki eski önbellek silinsin.
-const ONBELLEK_ADI = 'altyazi-v2';
+const ONBELLEK_ADI = 'altyazi-v3';
 const UYGULAMA_DOSYALARI = [
   './',
   './index.html',

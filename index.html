@@ -332,6 +332,70 @@ const DIL_CIFTI = 'en|tr';             // İngilizceden Türkçeye
 const EN_GENIS_OKUMA = 1600;           // temizlenen görüntünün en fazla genişliği (piksel)
 const EN_DAR_OKUMA = 900;              // küçük kırpmalar bu genişliğe büyütülür
 
+// Konuşmada çok sık geçen kısa ifadeler: bunları servise sormadan doğrudan çeviririz.
+// (Anahtarlar küçük harf ve noktalamasız yazılır.)
+const SIK_IFADELER = {
+  'hi': 'Merhaba',
+  'hello': 'Merhaba',
+  'hey': 'Hey / Selam',
+  'hi there': 'Selam',
+  'hello there': 'Merhaba',
+  'hey there': 'Selam',
+  'bye': 'Hoşça kal',
+  'goodbye': 'Hoşça kal',
+  'bye bye': 'Hoşça kal',
+  'see you': 'Görüşürüz',
+  'see you later': 'Sonra görüşürüz',
+  'see you soon': 'Yakında görüşürüz',
+  'good morning': 'Günaydın',
+  'good afternoon': 'İyi öğleden sonralar',
+  'good evening': 'İyi akşamlar',
+  'good night': 'İyi geceler',
+  'how are you': 'Nasılsın?',
+  "how's it going": 'Nasıl gidiyor?',
+  "what's up": 'Naber?',
+  "i'm fine": 'İyiyim',
+  "i'm good": 'İyiyim',
+  'fine thanks': 'İyiyim, teşekkürler',
+  'nice to meet you': 'Tanıştığıma memnun oldum',
+  'thanks': 'Teşekkürler',
+  'thank you': 'Teşekkür ederim',
+  'thanks a lot': 'Çok teşekkürler',
+  'thank you very much': 'Çok teşekkür ederim',
+  "you're welcome": 'Rica ederim',
+  'no problem': 'Sorun değil',
+  'yes': 'Evet',
+  'yeah': 'Evet',
+  'yep': 'Evet',
+  'no': 'Hayır',
+  'nope': 'Hayır',
+  'okay': 'Tamam',
+  'ok': 'Tamam',
+  'sure': 'Tabii',
+  'of course': 'Elbette',
+  'maybe': 'Belki',
+  'please': 'Lütfen',
+  'sorry': 'Özür dilerim',
+  "i'm sorry": 'Özür dilerim',
+  'excuse me': 'Affedersiniz',
+  'really': 'Gerçekten mi?',
+  'wow': 'Vay!',
+  'cool': 'Harika',
+  'great': 'Harika',
+  'welcome': 'Hoş geldin',
+  'come on': 'Hadi',
+  'never mind': 'Boş ver',
+  // Dizilerde sık geçen argo kısaltmalar
+  'hella': 'Çok (argo)',
+  'gonna': '-ecek / -acak (going to: yapacak)',
+  'wanna': '-mek istemek (want to: istiyor)',
+  'gotta': '-meli / -malı (got to: zorunda)',
+  'kinda': 'Biraz, bir nevi (kind of)',
+  'dunno': 'Bilmiyorum (don\'t know)',
+  "ain't": 'Değil (am not / is not)',
+  "y'all": 'Hepiniz, siz (you all)'
+};
+
 // ===== 2) SAYFA ELEMANLARI =====
 const kameraGirdisi = document.getElementById('kameraGirdisi');
 const galeriGirdisi = document.getElementById('galeriGirdisi');
@@ -676,6 +740,10 @@ async function yerelCevirmeniHazirla() {
 // Çeviri yapar; {ceviri, digerleri} döndürür.
 // Önce telefon içi çeviriyi dener, yoksa internetteki MyMemory servisine sorar.
 async function ceviriIste(metin) {
+  // Kısa ve çok sık ifadeler hazır sözlükten gelir (MyMemory bunlarda bozuk kayıtlar döndürebiliyor)
+  const hazir = SIK_IFADELER[sozlukAnahtari(metin)];
+  if (hazir) return { ceviri: hazir, digerleri: [] };
+
   if (yerelCevirmen) {
     try {
       return { ceviri: await yerelCevirmen.translate(metin), digerleri: [] };
@@ -691,21 +759,61 @@ async function ceviriIste(metin) {
   const yanit = await fetch(adres);
   if (!yanit.ok) throw new Error('servis yanıt vermedi (' + yanit.status + ')');
   const veri = await yanit.json();
-  const ceviri = htmlKodunuCoz(veri.responseData.translatedText || '');
-  if (veri.responseStatus !== 200 || ceviri.indexOf('MYMEMORY WARNING') !== -1) {
+  const ilkCevap = htmlKodunuCoz(veri.responseData.translatedText || '');
+  if (veri.responseStatus !== 200 || ilkCevap.indexOf('MYMEMORY WARNING') !== -1) {
     throw new Error('günlük ücretsiz çeviri sınırı dolmuş olabilir, yarın tekrar dene');
   }
 
-  // Alternatif çeviriler (kelime balonunda gösterilir)
-  const digerleri = [];
+  // MyMemory birkaç aday döndürür; bazıları insanların kaydettiği bozuk çevirilerdir.
+  // Sırayla bakıp yalnızca makul olanları tutarız; ilk makul aday asıl çeviri olur.
+  const adaylar = [ilkCevap];
   (veri.matches || []).forEach(function (eslesme) {
-    const aday = htmlKodunuCoz(eslesme.translation || '').trim();
-    const ayni = aday.toLocaleLowerCase('tr') === ceviri.toLocaleLowerCase('tr');
-    if (aday && !ayni && digerleri.indexOf(aday) === -1 && digerleri.length < 3) {
-      digerleri.push(aday);
+    // Yalnızca makine çevirisini ya da neredeyse aynı cümlenin kaydını al;
+    // düşük benzerlikli kayıtlar başka cümlelere aittir.
+    const makineCevirisi = eslesme['created-by'] === 'MT!';
+    const benzerlik = Number(eslesme.match) || 0;
+    if (makineCevirisi || benzerlik >= 0.95) {
+      adaylar.push(htmlKodunuCoz(eslesme.translation || ''));
     }
   });
-  return { ceviri: ceviri, digerleri: digerleri };
+  const makuller = [];
+  adaylar.forEach(function (aday) {
+    aday = aday.trim();
+    const dahaOnceVar = makuller.some(function (m) {
+      return m.toLocaleLowerCase('tr') === aday.toLocaleLowerCase('tr');
+    });
+    if (!dahaOnceVar && ceviriMakulMu(metin, aday)) makuller.push(aday);
+  });
+  if (makuller.length === 0) {
+    // Servis kelimeyi aynen döndürdüyse büyük ihtimalle çevrilmeyen bir isimdir (ör. "John")
+    const ayniDonmus = adaylar.some(function (aday) { return sozlukAnahtari(aday) === sozlukAnahtari(metin); });
+    if (ayniDonmus) return { ceviri: metin.trim(), digerleri: [] };
+    throw new Error('güvenilir bir çeviri bulunamadı');
+  }
+
+  // İlki asıl çeviri, sonraki en fazla 3 tanesi kelime balonunda "diğer anlamlar"
+  return { ceviri: makuller[0], digerleri: makuller.slice(1, 4) };
+}
+
+// Bir çeviri adayının akla yatkın olup olmadığını basit kurallarla denetler
+function ceviriMakulMu(kaynak, aday) {
+  if (!aday) return false;
+  // 1) Yalnızca Latin/Türkçe harfler, rakamlar ve noktalama olmalı (Hintçe, Rusça vb. yazı reddedilir)
+  if (!/^[A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû0-9\s.,!?'"’“”\-–—:;()…%&]+$/.test(aday)) return false;
+  // 2) Kaynağın aynısı olmamalı (çevrilmemiş demektir)
+  if (sozlukAnahtari(aday) === sozlukAnahtari(kaynak)) return false;
+  // 3) Kaynaktan çok daha uzun olmamalı (kısa bir kelimeye uzun cümle gelmesi bozuk kayıttır)
+  if (kelimeSayisi(aday) > kelimeSayisi(kaynak) * 2 + 1) return false;
+  return true;
+}
+
+function kelimeSayisi(yazi) {
+  return yazi.split(/\s+/).filter(function (k) { return /[A-Za-zÇĞİÖŞÜçğıöşü]/.test(k); }).length;
+}
+
+// Sözlükte aramak için: küçük harf, baştaki/sondaki noktalama atılmış hali
+function sozlukAnahtari(yazi) {
+  return yazi.toLowerCase().replace(/[’]/g, "'").replace(/[^a-zçğıöşü' ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 // Servis bazen "&#39;" gibi kodlar döndürür; bunları normal karaktere çevirir
