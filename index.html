@@ -147,13 +147,74 @@
   /* ===== 7) YARDIM KUTUSU ===== */
   details summary { cursor: pointer; font-weight: 600; }
   details ul { margin: 8px 0 0; padding-left: 20px; color: var(--soluk); font-size: .9rem; }
+
+  /* ===== 8) SEKMELER ===== */
+  .sekmeler {
+    display: flex;
+    gap: 6px;
+    background: var(--kart);
+    border: 1px solid var(--cizgi);
+    border-radius: 14px;
+    padding: 5px;
+    margin-bottom: 14px;
+  }
+  .sekme {
+    flex: 1;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 6px;
+    font-size: .98rem;
+    font-weight: 600;
+    background: transparent;
+    color: var(--soluk);
+    cursor: pointer;
+  }
+  .sekme.etkin { background: var(--vurgu); color: #1b1b1b; }
+
+  /* ===== 9) KONUŞMA BÖLÜMÜ ===== */
+  .dugme.dinliyor { background: var(--hata); color: #fff; }
+  #konusmaDurumu { color: var(--soluk); font-size: .9rem; margin-top: 8px; min-height: 1.4em; }
+  #araYazi { color: var(--soluk); font-style: italic; min-height: 1.4em; margin-top: 4px; }
+  .rozet {
+    display: inline-block;
+    font-size: .78rem;
+    padding: 2px 8px;
+    border-radius: 99px;
+    border: 1px solid var(--cizgi);
+    color: var(--soluk);
+    margin-top: 8px;
+  }
+  .konusma-satiri { border-top: 1px solid var(--cizgi); padding: 10px 0; }
+  .konusma-satiri:first-child { border-top: none; padding-top: 0; }
+  .konusma-satiri .kelimeler { font-size: 1rem; line-height: 1.9; margin: 0; }
+  .konusma-satiri .ceviri { font-size: 1.1rem; margin-top: 2px; }
+  .ayar-satiri { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: .92rem; }
+  .ayar-satiri input[type=range] { flex: 1; }
+  .ayar-satiri input[type=email] {
+    flex: 1;
+    min-width: 0;
+    border-radius: 10px;
+    border: 1px solid var(--cizgi);
+    background: var(--zemin);
+    color: var(--yazi);
+    font: inherit;
+    padding: 9px 10px;
+  }
+  .not { color: var(--soluk); font-size: .82rem; margin: 6px 0 0; }
 </style>
 </head>
 <body>
 <main>
   <h1>🎬 Altyazı Çevirmeni</h1>
-  <p class="alt-baslik">Diziyi durdur, altyazının fotoğrafını çek, Türkçesini oku. Anlamadığın kelimeye dokun.</p>
+  <p class="alt-baslik">TV altyazısını ya da karşındakinin konuşmasını Türkçeye çevir. Anlamadığın kelimeye dokun.</p>
 
+  <!-- Sekmeler: altyazı fotoğrafı / canlı konuşma -->
+  <nav class="sekmeler">
+    <button class="sekme etkin" data-bolum="altyaziBolumu">📷 Altyazı</button>
+    <button class="sekme" data-bolum="konusmaBolumu">🎙️ Konuşma</button>
+  </nav>
+
+  <div id="altyaziBolumu">
   <!-- Adım 1: fotoğraf -->
   <section class="kart">
     <label class="dugme" for="kameraGirdisi">📷 Fotoğraf çek</label>
@@ -207,6 +268,53 @@
       <button class="dugme ikincil" id="yenidenCevirDugmesi" style="margin-top:8px">Yeniden çevir</button>
     </details>
   </section>
+  </div>
+
+  <!-- Canlı konuşma çevirisi -->
+  <div id="konusmaBolumu" class="gizli">
+    <section class="kart">
+      <button class="dugme" id="dinleDugmesi">🎙️ Dinlemeyi başlat</button>
+      <div id="konusmaDurumu">Karşındaki İngilizce konuşunca her cümleyi Türkçe okurum.</div>
+      <div id="araYazi"></div>
+      <span class="rozet" id="ceviriRozeti">Çeviri: internet</span>
+    </section>
+
+    <section class="kart">
+      <details>
+        <summary>⚙️ Ayarlar</summary>
+        <label class="ayar-satiri">
+          <input type="checkbox" id="kulaklikKutusu">
+          Kulaklık takılı (Türkçe okurken de dinlemeye devam et)
+        </label>
+        <p class="not">Kapalıyken: uygulama Türkçeyi hoparlörden okurken dinlemeyi kısa süre durdurur, yoksa kendi sesini çevirmeye çalışır.</p>
+        <label class="ayar-satiri">
+          <input type="checkbox" id="sesliKutusu" checked>
+          Türkçesini sesli oku
+        </label>
+        <label class="ayar-satiri">
+          Okuma hızı
+          <input type="range" id="hizKaydiraci" min="0.7" max="1.5" step="0.1" value="1.1">
+          <span id="hizYazisi">1.1×</span>
+        </label>
+        <label class="ayar-satiri">
+          E-posta
+          <input type="email" id="epostaKutusu" placeholder="ornek@mail.com" autocomplete="email">
+        </label>
+        <p class="not">İsteğe bağlı. Yazarsan ücretsiz çeviri servisinin (MyMemory) günlük sınırı ~5.000'den ~50.000 karaktere çıkar. Adres yalnızca bu telefonda saklanır ve çeviri isteğiyle MyMemory'ye gider.</p>
+        <p class="not" id="sesUyarisi"></p>
+      </details>
+    </section>
+
+    <section class="kart">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Konuşma</h2>
+        <button class="dugme ikincil" id="temizleDugmesi" style="width:auto;padding:6px 12px;font-size:.85rem">Temizle</button>
+      </div>
+      <div id="konusmaListesi" style="margin-top:10px">
+        <p class="not">En yeni cümle en üstte görünür. Kelimeye dokunursan anlamı çıkar.</p>
+      </div>
+    </section>
+  </div>
 </main>
 
 <!-- Tek kelime çevirisi için alttan çıkan balon -->
@@ -461,6 +569,7 @@ okuDugmesi.addEventListener('click', okuVeCevir);
 async function okuVeCevir() {
   if (!resim) return;
   okuDugmesi.disabled = true;
+  yerelCevirmeniHazirla(); // varsa telefon içi çeviriyi hazırla (beklemeden)
   try {
     const tuval = goruntuyuHazirla();
     const metin = await yaziyiOku(tuval);
@@ -541,9 +650,44 @@ async function metniCevir(metin) {
   sonucKarti.scrollIntoView({ behavior: 'smooth' });
 }
 
-// Çeviri servisine sorar; {ceviri, digerleri} döndürür
+// Telefonun içinde çeviri yapan Chrome özelliği (Translator API).
+// Bugün Android'de henüz yok; geldiği gün uygulama kendiliğinden onu kullanır ve internetsiz çevirir.
+let yerelCevirmen = null;
+let yerelCevirmenDeneniyor = false; // aynı anda iki kez denemeyelim
+
+async function yerelCevirmeniHazirla() {
+  if (yerelCevirmen || yerelCevirmenDeneniyor || !('Translator' in self)) return;
+  yerelCevirmenDeneniyor = true;
+  try {
+    const dil = { sourceLanguage: 'en', targetLanguage: 'tr' };
+    // Bazı tarayıcılarda bu soru hiç cevaplanmıyor; 3 saniyede cevap yoksa vazgeç
+    const durum = await zamanAsimiyla(Translator.availability(dil), 3000);
+    // "downloadable" ise model ilk kez iner (bir düğmeye basınca çağırıyoruz, Chrome bunu şart koşar)
+    if (durum === 'available' || durum === 'downloadable' || durum === 'downloading') {
+      yerelCevirmen = await Translator.create(dil);
+      rozetiGuncelle();
+    }
+  } catch (hata) {
+    console.warn('Telefon içi çeviri hazırlanamadı:', hata);
+  }
+  yerelCevirmenDeneniyor = false;
+}
+
+// Çeviri yapar; {ceviri, digerleri} döndürür.
+// Önce telefon içi çeviriyi dener, yoksa internetteki MyMemory servisine sorar.
 async function ceviriIste(metin) {
-  const adres = CEVIRI_ADRESI + '?q=' + encodeURIComponent(metin) + '&langpair=' + encodeURIComponent(DIL_CIFTI);
+  if (yerelCevirmen) {
+    try {
+      return { ceviri: await yerelCevirmen.translate(metin), digerleri: [] };
+    } catch (hata) {
+      console.warn('Telefon içi çeviri başarısız, internete soruluyor:', hata);
+    }
+  }
+  if (!navigator.onLine) throw new Error('internet bağlantısı yok');
+
+  let adres = CEVIRI_ADRESI + '?q=' + encodeURIComponent(metin) + '&langpair=' + encodeURIComponent(DIL_CIFTI);
+  const eposta = ayarlar.eposta.trim();
+  if (eposta.indexOf('@') > 0) adres += '&de=' + encodeURIComponent(eposta); // günlük sınırı yükseltir
   const yanit = await fetch(adres);
   if (!yanit.ok) throw new Error('servis yanıt vermedi (' + yanit.status + ')');
   const veri = await yanit.json();
@@ -573,19 +717,24 @@ function htmlKodunuCoz(yazi) {
 
 // ===== 9) KELİMEYE DOKUNUNCA ÇEVİRİ BALONU =====
 function kelimeleriGoster(metin) {
-  kelimeAlani.innerHTML = '';
+  kelimeSpanlariniYaz(metin, kelimeAlani);
+}
+
+// Metni dokunulabilir kelimelere bölüp verilen kutuya yazar (altyazı ve konuşma sekmesi ortak kullanır)
+function kelimeSpanlariniYaz(metin, hedef) {
+  hedef.innerHTML = '';
   metin.split(' ').forEach(function (parca) {
     const temizKelime = parca.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '');
     if (!temizKelime) {
-      kelimeAlani.appendChild(document.createTextNode(parca + ' '));
+      hedef.appendChild(document.createTextNode(parca + ' '));
       return;
     }
     const span = document.createElement('span');
     span.className = 'kelime';
     span.textContent = parca;
     span.addEventListener('click', function () { kelimeyiCevir(temizKelime, span); });
-    kelimeAlani.appendChild(span);
-    kelimeAlani.appendChild(document.createTextNode(' '));
+    hedef.appendChild(span);
+    hedef.appendChild(document.createTextNode(' '));
   });
 }
 
@@ -618,13 +767,323 @@ document.getElementById('balonKapat').addEventListener('click', function () {
 });
 
 // ===== 10) YARDIMCILAR =====
+// Bir işlem belirtilen sürede bitmezse hata verir (cevapsız kalan tarayıcı özellikleri için)
+function zamanAsimiyla(islem, milisaniye) {
+  const sure = new Promise(function (_, reddet) {
+    setTimeout(function () { reddet(new Error('zaman aşımı')); }, milisaniye);
+  });
+  return Promise.race([islem, sure]);
+}
+
 function durumYaz(yazi, yuzde, hataMi) {
   durumYazisi.textContent = yazi;
   durumYazisi.classList.toggle('hata', !!hataMi);
   ilerlemeCubugu.style.width = yuzde + '%';
 }
 
-// ===== 11) TELEFONA KURULABİLMESİ İÇİN SERVICE WORKER (arka plan yardımcısı) =====
+// ===== 11) SEKMELER =====
+const sekmeDugmeleri = document.querySelectorAll('.sekme');
+
+function sekmeyeGec(bolumAdi) {
+  sekmeDugmeleri.forEach(function (dugme) {
+    const buMu = dugme.dataset.bolum === bolumAdi;
+    dugme.classList.toggle('etkin', buMu);
+    document.getElementById(dugme.dataset.bolum).classList.toggle('gizli', !buMu);
+  });
+  balon.classList.add('gizli');
+  if (bolumAdi !== 'konusmaBolumu' && dinleniyor) dinlemeyiDurdur(); // başka sekmeye geçince dinleme dursun
+  localStorage.setItem('altyazi-sekme', bolumAdi);
+}
+
+sekmeDugmeleri.forEach(function (dugme) {
+  dugme.addEventListener('click', function () { sekmeyeGec(dugme.dataset.bolum); });
+});
+
+// ===== 12) KONUŞMA AYARLARI (telefonda saklanır) =====
+const kulaklikKutusu = document.getElementById('kulaklikKutusu');
+const sesliKutusu = document.getElementById('sesliKutusu');
+const hizKaydiraci = document.getElementById('hizKaydiraci');
+const hizYazisi = document.getElementById('hizYazisi');
+const epostaKutusu = document.getElementById('epostaKutusu');
+const sesUyarisi = document.getElementById('sesUyarisi');
+
+const ayarlar = Object.assign(
+  { kulaklik: false, sesli: true, hiz: 1.1, eposta: '' },
+  JSON.parse(localStorage.getItem('altyazi-ayarlar') || '{}')
+);
+
+function ayarlariKutularaYaz() {
+  kulaklikKutusu.checked = ayarlar.kulaklik;
+  sesliKutusu.checked = ayarlar.sesli;
+  hizKaydiraci.value = ayarlar.hiz;
+  hizYazisi.textContent = ayarlar.hiz + '×';
+  epostaKutusu.value = ayarlar.eposta;
+}
+
+function ayarlariKaydet() {
+  ayarlar.kulaklik = kulaklikKutusu.checked;
+  ayarlar.sesli = sesliKutusu.checked;
+  ayarlar.hiz = Number(hizKaydiraci.value);
+  ayarlar.eposta = epostaKutusu.value.trim();
+  hizYazisi.textContent = ayarlar.hiz + '×';
+  localStorage.setItem('altyazi-ayarlar', JSON.stringify(ayarlar));
+  if (ayarlar.kulaklik) dinlemeyiSurdur(); // kulaklığa geçilince bekleyen dinleme hemen devam etsin
+}
+
+[kulaklikKutusu, sesliKutusu, hizKaydiraci, epostaKutusu].forEach(function (kutu) {
+  kutu.addEventListener('change', ayarlariKaydet);
+});
+hizKaydiraci.addEventListener('input', ayarlariKaydet);
+
+// ===== 13) KONUŞMAYI DİNLEME (konuşma tanıma) =====
+const dinleDugmesi = document.getElementById('dinleDugmesi');
+const konusmaDurumuYazisi = document.getElementById('konusmaDurumu');
+const araYazi = document.getElementById('araYazi');
+const ceviriRozeti = document.getElementById('ceviriRozeti');
+const konusmaListesi = document.getElementById('konusmaListesi');
+
+const TanimaSinifi = window.SpeechRecognition || window.webkitSpeechRecognition;
+let tanima = null;          // konuşma tanıma nesnesi
+let dinleniyor = false;     // kullanıcı "dinle" dedi mi
+let tanimaAcik = false;     // mikrofon şu an gerçekten açık mı
+let bekleyenOkuma = 0;      // çevrilmeyi ya da sesli okunmayı bekleyen cümle sayısı
+let yerelTanima = false;    // konuşma tanıma telefonun içinde mi (internetsiz) yapılıyor
+
+dinleDugmesi.addEventListener('click', function () {
+  if (dinleniyor) dinlemeyiDurdur();
+  else dinlemeyiBaslat();
+});
+
+async function dinlemeyiBaslat() {
+  if (!TanimaSinifi) {
+    konusmaDurumu('Bu tarayıcı konuşma tanımayı desteklemiyor. Android\'de Chrome ile aç.', true);
+    return;
+  }
+  dinleniyor = true;
+  bekleyenOkuma = 0;
+  dinleDugmesi.textContent = '⏹ Dinlemeyi durdur';
+  dinleDugmesi.classList.add('dinliyor');
+
+  // Sesli okumanın kilidini aç: Chrome ilk sesi bir dokunuşla başlatmayı şart koşar
+  speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+  yerelCevirmeniHazirla();
+  ekraniAcikTut();
+
+  yerelTanima = await yerelTanimaVarMi();
+  rozetiGuncelle();
+  if (!yerelTanima && !navigator.onLine) {
+    dinlemeyiDurdur('İnternet yok. Bu telefonda konuşma tanıma şimdilik yalnızca internetle çalışıyor.', true);
+    return;
+  }
+  tanima = tanimaOlustur();
+  dinlemeyiSurdur();
+}
+
+// sonMesaj verilirse (ör. hata sebebi) "Durduruldu." yerine o gösterilir
+function dinlemeyiDurdur(sonMesaj, hataMi) {
+  dinleniyor = false;
+  bekleyenOkuma = 0;
+  if (tanima) tanima.abort();
+  speechSynthesis.cancel();
+  ekranKilidiniBirak();
+  araYazi.textContent = '';
+  dinleDugmesi.textContent = '🎙️ Dinlemeyi başlat';
+  dinleDugmesi.classList.remove('dinliyor');
+  konusmaDurumu(sonMesaj || 'Durduruldu.', hataMi);
+}
+
+// Chrome'a telefon içi (internetsiz) konuşma tanıma geldiyse onu kullanırız
+async function yerelTanimaVarMi() {
+  try {
+    if (TanimaSinifi.available) {
+      const durum = await zamanAsimiyla(TanimaSinifi.available({ langs: ['en-US'], processLocally: true }), 3000);
+      return durum === 'available';
+    }
+  } catch (hata) {
+    console.warn('Telefon içi konuşma tanıma denetlenemedi:', hata);
+  }
+  return false;
+}
+
+function tanimaOlustur() {
+  const t = new TanimaSinifi();
+  t.lang = 'en-US';
+  t.continuous = false;     // her seferinde tek cümle dinle; bitince yeniden başlatırız (Android'de daha kararlı)
+  t.interimResults = true;  // konuşurken ara sonuçları da göster
+  t.maxAlternatives = 1;
+  if (yerelTanima) t.processLocally = true;
+
+  t.onstart = function () {
+    tanimaAcik = true;
+    konusmaDurumu('Dinliyorum… 👂');
+  };
+
+  t.onresult = function (olay) {
+    let araMetin = '';
+    for (let i = olay.resultIndex; i < olay.results.length; i++) {
+      const sonuc = olay.results[i];
+      if (sonuc.isFinal) cumleGeldi(sonuc[0].transcript);
+      else araMetin += sonuc[0].transcript;
+    }
+    araYazi.textContent = araMetin;
+  };
+
+  t.onerror = function (olay) {
+    if (olay.error === 'not-allowed' || olay.error === 'service-not-allowed') {
+      dinlemeyiDurdur('Mikrofon izni yok. Chrome\'da ⋮ → Ayarlar → Site ayarları → Mikrofon bölümünden bu siteye izin ver.', true);
+    } else if (olay.error === 'network') {
+      dinlemeyiDurdur('İnternet bağlantısı gerekli. Bağlantı gelince yeniden dene.', true);
+    }
+    // "no-speech" (sessizlik) ve "aborted" normaldir; onend dinlemeyi yeniden başlatır
+  };
+
+  t.onend = function () {
+    tanimaAcik = false;
+    araYazi.textContent = '';
+    dinlemeyiSurdur();
+  };
+  return t;
+}
+
+// Dinleme açıksa ve uygun anıysa mikrofonu yeniden açar
+function dinlemeyiSurdur() {
+  if (!dinleniyor || tanimaAcik || !tanima) return;
+  // Hoparlör modunda Türkçe okunurken dinlemeyiz; yoksa uygulama kendi sesini çevirmeye çalışır
+  if (!ayarlar.kulaklik && bekleyenOkuma > 0) {
+    konusmaDurumu('Türkçesi okunuyor… 🔊');
+    return;
+  }
+  try {
+    tanima.start();
+  } catch (hata) {
+    // zaten açıksa Chrome hata verir; görmezden gel
+  }
+}
+
+// Bir İngilizce cümle tamamlandığında: listeye ekle, çevir, sesli oku
+async function cumleGeldi(ingilizce) {
+  ingilizce = ingilizce.trim();
+  if (!ingilizce) return;
+
+  const satir = konusmaSatiriEkle(ingilizce);
+  const sesliOkunacak = ayarlar.sesli;
+  if (sesliOkunacak) bekleyenOkuma++;
+
+  try {
+    const cevap = await ceviriIste(ingilizce);
+    satir.textContent = cevap.ceviri;
+    if (sesliOkunacak && dinleniyor) seslendir(cevap.ceviri);
+    else if (sesliOkunacak) okumaBitti();
+  } catch (hata) {
+    satir.textContent = 'Çeviri alınamadı: ' + hata.message;
+    satir.classList.add('hata');
+    if (sesliOkunacak) okumaBitti();
+  }
+}
+
+// Listenin en üstüne yeni bir satır ekler; Türkçe yazının gideceği elemanı döndürür
+function konusmaSatiriEkle(ingilizce) {
+  const ilkNot = konusmaListesi.querySelector('.not');
+  if (ilkNot) ilkNot.remove();
+
+  const kutu = document.createElement('div');
+  kutu.className = 'konusma-satiri';
+  const ingilizceKutusu = document.createElement('div');
+  ingilizceKutusu.className = 'kelimeler';
+  kelimeSpanlariniYaz(ingilizce, ingilizceKutusu);
+  const turkceKutusu = document.createElement('p');
+  turkceKutusu.className = 'ceviri';
+  turkceKutusu.textContent = '…';
+  kutu.appendChild(ingilizceKutusu);
+  kutu.appendChild(turkceKutusu);
+  konusmaListesi.prepend(kutu);
+
+  // Liste çok uzamasın: en fazla 50 cümle
+  while (konusmaListesi.children.length > 50) konusmaListesi.lastChild.remove();
+  return turkceKutusu;
+}
+
+document.getElementById('temizleDugmesi').addEventListener('click', function () {
+  konusmaListesi.innerHTML = '';
+  balon.classList.add('gizli');
+});
+
+// ===== 14) TÜRKÇE SESLİ OKUMA =====
+const okunanlar = new Set(); // Chrome okuma bitmeden nesneyi silmesin diye referansı tutarız
+
+function turkceSesBul() {
+  const sesler = speechSynthesis.getVoices();
+  return sesler.find(function (ses) { return ses.lang.toLowerCase().indexOf('tr') === 0; }) || null;
+}
+
+function seslendir(metin) {
+  const okuma = new SpeechSynthesisUtterance(metin);
+  okuma.lang = 'tr-TR';
+  okuma.rate = ayarlar.hiz;
+  const ses = turkceSesBul();
+  if (ses) okuma.voice = ses;
+  okuma.onend = function () { okunanlar.delete(okuma); okumaBitti(); };
+  okuma.onerror = function () { okunanlar.delete(okuma); okumaBitti(); };
+  okunanlar.add(okuma);
+  speechSynthesis.speak(okuma);
+}
+
+function okumaBitti() {
+  bekleyenOkuma = Math.max(0, bekleyenOkuma - 1);
+  if (dinleniyor && bekleyenOkuma === 0 && !tanimaAcik) konusmaDurumu('Dinliyorum… 👂');
+  dinlemeyiSurdur();
+}
+
+// Telefonda Türkçe ses yoksa ayarlarda nasıl indirileceğini yaz
+function sesUyarisiniGuncelle() {
+  if (speechSynthesis.getVoices().length === 0) return; // sesler henüz yüklenmedi
+  sesUyarisi.textContent = turkceSesBul()
+    ? ''
+    : '⚠️ Telefonda Türkçe ses bulunamadı. Android Ayarlar → "Metin okuma" (Text-to-speech) → Google → Ses verilerini yükle → Türkçe.';
+}
+speechSynthesis.addEventListener('voiceschanged', sesUyarisiniGuncelle);
+
+// ===== 15) EKRAN KARARMASIN (Wake Lock) =====
+let ekranKilidi = null;
+
+async function ekraniAcikTut() {
+  try {
+    if ('wakeLock' in navigator) ekranKilidi = await navigator.wakeLock.request('screen');
+  } catch (hata) {
+    console.warn('Ekran açık tutulamadı:', hata);
+  }
+}
+
+function ekranKilidiniBirak() {
+  if (ekranKilidi) ekranKilidi.release();
+  ekranKilidi = null;
+}
+
+// Uygulamaya geri dönünce (ekran kilidi kendiliğinden düşer) yeniden al
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && dinleniyor) ekraniAcikTut();
+});
+
+// ===== 16) DURUM YAZILARI VE AÇILIŞ =====
+function konusmaDurumu(yazi, hataMi) {
+  konusmaDurumuYazisi.textContent = yazi;
+  konusmaDurumuYazisi.classList.toggle('hata', !!hataMi);
+}
+
+// Çevirinin ve dinlemenin nerede yapıldığını gösteren küçük etiket
+function rozetiGuncelle() {
+  const ceviriYeri = yerelCevirmen ? 'telefonda (internetsiz)' : 'internet';
+  const dinlemeYeri = yerelTanima ? 'telefonda (internetsiz)' : 'internet';
+  ceviriRozeti.textContent = 'Dinleme: ' + dinlemeYeri + ' · Çeviri: ' + ceviriYeri;
+}
+
+ayarlariKutularaYaz();
+sesUyarisiniGuncelle();
+rozetiGuncelle();
+yerelCevirmeniHazirla(); // model zaten telefondaysa hemen hazır olsun
+sekmeyeGec(localStorage.getItem('altyazi-sekme') || 'altyaziBolumu');
+
+// ===== 17) TELEFONA KURULABİLMESİ İÇİN SERVICE WORKER (arka plan yardımcısı) =====
 // Yalnızca https:// ya da localhost üzerinde çalışır; dosyaya çift tıklayınca sessizce atlanır.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(function (hata) {
