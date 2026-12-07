@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Altyazı Çevirmeni</title>
+<meta name="theme-color" content="#14161f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png">
+<!-- Yazı okuma (OCR) kütüphanesi: Tesseract.js -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  /* ===== 1) GENEL GÖRÜNÜM ===== */
+  :root {
+    --zemin: #14161f;
+    --kart: #1f2230;
+    --cizgi: #2f3346;
+    --yazi: #eef0f6;
+    --soluk: #9aa0b4;
+    --vurgu: #ffcf4a;
+    --mavi: #5aa9ff;
+    --hata: #ff7a7a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--zemin);
+    color: var(--yazi);
+    line-height: 1.5;
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 16px 14px 160px; /* altta kelime balonu metni örtmesin */
+  }
+  h1 {
+    font-size: 1.35rem;
+    margin: 4px 0 2px;
+  }
+  .alt-baslik { color: var(--soluk); margin: 0 0 14px; font-size: .92rem; }
+  .kart {
+    background: var(--kart);
+    border: 1px solid var(--cizgi);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .kart h2 { font-size: 1rem; margin: 0 0 8px; }
+  .gizli { display: none !important; }
+
+  /* ===== 2) DÜĞMELER ===== */
+  .dugme {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: none;
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--vurgu);
+    color: #1b1b1b;
+    width: 100%;
+  }
+  .dugme.ikincil { background: transparent; color: var(--yazi); border: 1px solid var(--cizgi); }
+  .dugme:disabled { opacity: .5; cursor: default; }
+  .dugme-satiri { display: flex; gap: 10px; margin-top: 10px; }
+  .dugme-satiri .dugme { flex: 1; }
+  input[type=file] { display: none; }
+
+  /* ===== 3) KIRPMA ALANI ===== */
+  #kirpmaTuvali {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 10px;
+    touch-action: none; /* parmakla çizerken sayfa kaymasın */
+    background: #000;
+  }
+  .ipucu { color: var(--soluk); font-size: .85rem; margin: 8px 0 0; }
+  .secenek { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .9rem; color: var(--soluk); }
+  #onizlemeTuvali {
+    width: 100%;
+    height: auto;
+    display: block;
+    margin-top: 10px;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  /* ===== 4) İLERLEME ÇUBUĞU ===== */
+  .ilerleme { height: 8px; background: var(--cizgi); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .ilerleme div { height: 100%; width: 0%; background: var(--mavi); transition: width .2s; }
+  #durumYazisi { color: var(--soluk); font-size: .88rem; margin-top: 6px; min-height: 1.3em; }
+
+  /* ===== 5) SONUÇLAR ===== */
+  textarea {
+    width: 100%;
+    min-height: 70px;
+    border-radius: 10px;
+    border: 1px solid var(--cizgi);
+    background: var(--zemin);
+    color: var(--yazi);
+    font: inherit;
+    padding: 10px;
+    resize: vertical;
+  }
+  .kelimeler { font-size: 1.15rem; line-height: 2.1; margin-top: 4px; }
+  .kelime {
+    display: inline-block;
+    padding: 0 5px;
+    margin: 0 1px;
+    border-radius: 6px;
+    border-bottom: 2px dotted var(--mavi);
+    cursor: pointer;
+  }
+  .kelime:active, .kelime.secili { background: var(--mavi); color: #0b1020; }
+  .ceviri { font-size: 1.15rem; color: var(--vurgu); margin: 4px 0 0; }
+  .hata { color: var(--hata); }
+
+  /* ===== 6) KELİME BALONU ===== */
+  #balon {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 14px;
+    max-width: 616px;
+    margin: 0 auto;
+    background: #fff;
+    color: #1b1b1b;
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    z-index: 10;
+  }
+  #balon .ingilizce { font-weight: 700; font-size: 1.1rem; }
+  #balon .turkce { font-size: 1.2rem; color: #0a58ca; margin-top: 2px; }
+  #balon .diger { color: #666; font-size: .88rem; margin-top: 4px; }
+  #balonKapat {
+    position: absolute; top: 6px; right: 10px;
+    background: none; border: none; font-size: 1.4rem; color: #888; cursor: pointer;
+  }
+
+  /* ===== 7) YARDIM KUTUSU ===== */
+  details summary { cursor: pointer; font-weight: 600; }
+  details ul { margin: 8px 0 0; padding-left: 20px; color: var(--soluk); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎬 Altyazı Çevirmeni</h1>
+  <p class="alt-baslik">Diziyi durdur, altyazının fotoğrafını çek, Türkçesini oku. Anlamadığın kelimeye dokun.</p>
+
+  <!-- Adım 1: fotoğraf -->
+  <section class="kart">
+    <label class="dugme" for="kameraGirdisi">📷 Fotoğraf çek</label>
+    <input id="kameraGirdisi" type="file" accept="image/*" capture="environment">
+    <div class="dugme-satiri">
+      <label class="dugme ikincil" for="galeriGirdisi">🖼️ Galeriden seç</label>
+      <input id="galeriGirdisi" type="file" accept="image/*">
+    </div>
+    <details style="margin-top:12px">
+      <summary>İyi fotoğraf için ipuçları</summary>
+      <ul>
+        <li>Flaşı kapat; flaş TV ekranında parlama yapar.</li>
+        <li>Ekrana tam karşıdan değil, hafif açılı çek; yansıma kayar.</li>
+        <li>Zoom yapma, bir adım geri dur; titreşimli desen (moiré) azalır.</li>
+        <li>Telefonu sabit tut, altyazı net görünsün.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- Adım 2: altyazı bölgesini seç -->
+  <section class="kart gizli" id="kirpmaKarti">
+    <h2>Altyazıyı işaretle</h2>
+    <canvas id="kirpmaTuvali"></canvas>
+    <p class="ipucu">Sarı çerçeve okunacak bölge. Değiştirmek için parmağınla altyazının üzerinde bir kutu çiz.</p>
+    <label class="secenek">
+      <input type="checkbox" id="temizleKutusu" checked>
+      Görüntüyü temizle (parlama ve desen için önerilir)
+    </label>
+    <div class="dugme-satiri">
+      <button class="dugme" id="okuDugmesi">🔍 Oku ve çevir</button>
+    </div>
+    <div class="ilerleme"><div id="ilerlemeCubugu"></div></div>
+    <div id="durumYazisi"></div>
+    <details style="margin-top:6px">
+      <summary style="font-size:.88rem;color:var(--soluk)">Okunan görüntüyü göster</summary>
+      <canvas id="onizlemeTuvali"></canvas>
+    </details>
+  </section>
+
+  <!-- Adım 3: sonuç -->
+  <section class="kart gizli" id="sonucKarti">
+    <h2>Türkçesi</h2>
+    <p class="ceviri" id="ceviriYazisi"></p>
+
+    <h2 style="margin-top:16px">İngilizcesi <span style="font-weight:400;color:var(--soluk);font-size:.85rem">(kelimeye dokun)</span></h2>
+    <div class="kelimeler" id="kelimeAlani"></div>
+
+    <details style="margin-top:12px">
+      <summary style="font-size:.9rem">Yanlış mı okundu? Düzelt</summary>
+      <textarea id="metinKutusu" spellcheck="false"></textarea>
+      <button class="dugme ikincil" id="yenidenCevirDugmesi" style="margin-top:8px">Yeniden çevir</button>
+    </details>
+  </section>
+</main>
+
+<!-- Tek kelime çevirisi için alttan çıkan balon -->
+<div id="balon" class="gizli">
+  <button id="balonKapat" aria-label="Kapat">×</button>
+  <div class="ingilizce" id="balonIngilizce"></div>
+  <div class="turkce" id="balonTurkce"></div>
+  <div class="diger" id="balonDiger"></div>
+</div>
+
+<script>
+// ===== 1) AYARLAR =====
+const CEVIRI_ADRESI = 'https://api.mymemory.translated.net/get'; // ücretsiz çeviri servisi
+const DIL_CIFTI = 'en|tr';             // İngilizceden Türkçeye
+const EN_GENIS_OKUMA = 1600;           // temizlenen görüntünün en fazla genişliği (piksel)
+const EN_DAR_OKUMA = 900;              // küçük kırpmalar bu genişliğe büyütülür
+
+// ===== 2) SAYFA ELEMANLARI =====
+const kameraGirdisi = document.getElementById('kameraGirdisi');
+const galeriGirdisi = document.getElementById('galeriGirdisi');
+const kirpmaKarti = document.getElementById('kirpmaKarti');
+const kirpmaTuvali = document.getElementById('kirpmaTuvali');
+const temizleKutusu = document.getElementById('temizleKutusu');
+const okuDugmesi = document.getElementById('okuDugmesi');
+const ilerlemeCubugu = document.getElementById('ilerlemeCubugu');
+const durumYazisi = document.getElementById('durumYazisi');
+const onizlemeTuvali = document.getElementById('onizlemeTuvali');
+const sonucKarti = document.getElementById('sonucKarti');
+const ceviriYazisi = document.getElementById('ceviriYazisi');
+const kelimeAlani = document.getElementById('kelimeAlani');
+const metinKutusu = document.getElementById('metinKutusu');
+const yenidenCevirDugmesi = document.getElementById('yenidenCevirDugmesi');
+const balon = document.getElementById('balon');
+const balonIngilizce = document.getElementById('balonIngilizce');
+const balonTurkce = document.getElementById('balonTurkce');
+const balonDiger = document.getElementById('balonDiger');
+
+// ===== 3) DURUM (state) =====
+let resim = null;          // yüklenen fotoğraf (Image nesnesi)
+let secim = null;          // okunacak bölge, fotoğrafın kendi pikselleriyle: {x, y, genislik, yukseklik}
+let tesseractIscisi = null; // OCR işçisi bir kez kurulur, sonra tekrar kullanılır
+const kelimeOnbellegi = new Map(); // aynı kelimeyi tekrar tekrar sormamak için
+
+// ===== 4) FOTOĞRAF YÜKLEME =====
+kameraGirdisi.addEventListener('change', dosyaSecildi);
+galeriGirdisi.addEventListener('change', dosyaSecildi);
+
+function dosyaSecildi(olay) {
+  const dosya = olay.target.files[0];
+  if (dosya) resimYukle(dosya);
+  olay.target.value = ''; // aynı fotoğraf tekrar seçilebilsin
+}
+
+// Bir dosyayı (ya da Blob'u) resim olarak yükler ve kırpma ekranını açar
+function resimYukle(dosya) {
+  const adres = URL.createObjectURL(dosya);
+  const yeniResim = new Image();
+  yeniResim.onload = function () {
+    resim = yeniResim;
+    // Varsayılan seçim: altyazılar genelde ekranın alt kısmında olur
+    secim = {
+      x: 0,
+      y: Math.round(resim.height * 0.6),
+      genislik: resim.width,
+      yukseklik: Math.round(resim.height * 0.35)
+    };
+    kirpmaKarti.classList.remove('gizli');
+    sonucKarti.classList.add('gizli');
+    durumYaz('', 0);
+    kirpmaCiz();
+    kirpmaKarti.scrollIntoView({ behavior: 'smooth' });
+  };
+  yeniResim.src = adres;
+}
+
+// ===== 5) KIRPMA ALANI: ÇİZİM VE PARMAKLA SEÇME =====
+function kirpmaCiz() {
+  kirpmaTuvali.width = resim.width;
+  kirpmaTuvali.height = resim.height;
+  const ctx = kirpmaTuvali.getContext('2d');
+  ctx.drawImage(resim, 0, 0);
+
+  // Seçim dışını karart
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, 0, resim.width, secim.y);
+  ctx.fillRect(0, secim.y + secim.yukseklik, resim.width, resim.height - secim.y - secim.yukseklik);
+  ctx.fillRect(0, secim.y, secim.x, secim.yukseklik);
+  ctx.fillRect(secim.x + secim.genislik, secim.y, resim.width - secim.x - secim.genislik, secim.yukseklik);
+
+  // Sarı çerçeve
+  ctx.strokeStyle = '#ffcf4a';
+  ctx.lineWidth = Math.max(3, resim.width / 250);
+  ctx.strokeRect(secim.x, secim.y, secim.genislik, secim.yukseklik);
+}
+
+// Ekrandaki dokunma noktasını fotoğrafın kendi piksel koordinatına çevirir
+function fotografNoktasi(olay) {
+  const kutu = kirpmaTuvali.getBoundingClientRect();
+  const oran = resim.width / kutu.width;
+  return {
+    x: Math.min(resim.width, Math.max(0, (olay.clientX - kutu.left) * oran)),
+    y: Math.min(resim.height, Math.max(0, (olay.clientY - kutu.top) * oran))
+  };
+}
+
+let baslangic = null; // parmağın ilk değdiği nokta
+
+kirpmaTuvali.addEventListener('pointerdown', function (olay) {
+  if (!resim) return;
+  baslangic = fotografNoktasi(olay);
+  kirpmaTuvali.setPointerCapture(olay.pointerId);
+});
+
+kirpmaTuvali.addEventListener('pointermove', function (olay) {
+  if (!baslangic) return;
+  const simdi = fotografNoktasi(olay);
+  const genislik = Math.abs(simdi.x - baslangic.x);
+  const yukseklik = Math.abs(simdi.y - baslangic.y);
+  // Çok küçük hareketleri (yanlışlıkla dokunma) yok say
+  if (genislik < resim.width * 0.05 || yukseklik < resim.height * 0.02) return;
+  secim = {
+    x: Math.round(Math.min(simdi.x, baslangic.x)),
+    y: Math.round(Math.min(simdi.y, baslangic.y)),
+    genislik: Math.round(genislik),
+    yukseklik: Math.round(yukseklik)
+  };
+  kirpmaCiz();
+});
+
+kirpmaTuvali.addEventListener('pointerup', function () { baslangic = null; });
+kirpmaTuvali.addEventListener('pointercancel', function () { baslangic = null; });
+
+// ===== 6) GÖRÜNTÜ TEMİZLEME (parlama ve moiré için) =====
+// Adımlar: kırp → uygun boyuta getir → gri ton → hafif bulanıklaştır (moiré deseni silinir)
+// → kontrastı aç → siyah-beyaza çevir (Otsu eşiği) → gerekirse renkleri ters çevir
+function goruntuyuHazirla() {
+  // 6a) Kırp ve boyutlandır. Küçültmek moiré desenini zaten büyük ölçüde siler.
+  let hedefGenislik = secim.genislik;
+  if (hedefGenislik > EN_GENIS_OKUMA) hedefGenislik = EN_GENIS_OKUMA;
+  if (hedefGenislik < EN_DAR_OKUMA) hedefGenislik = EN_DAR_OKUMA;
+  const olcek = hedefGenislik / secim.genislik;
+  const g = Math.round(secim.genislik * olcek);
+  const y = Math.round(secim.yukseklik * olcek);
+
+  onizlemeTuvali.width = g;
+  onizlemeTuvali.height = y;
+  const ctx = onizlemeTuvali.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(resim, secim.x, secim.y, secim.genislik, secim.yukseklik, 0, 0, g, y);
+
+  if (!temizleKutusu.checked) return onizlemeTuvali; // kullanıcı temizlemeyi kapattıysa ham hali
+
+  const veri = ctx.getImageData(0, 0, g, y);
+  const p = veri.data;
+
+  // 6b) Gri tona çevir
+  let gri = new Float32Array(g * y);
+  for (let i = 0; i < g * y; i++) {
+    gri[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
+  }
+
+  // 6c) 3x3 kutu bulanıklığı: ekranın piksel ızgarasından gelen ince deseni yumuşatır
+  gri = kutuBulaniklastir(gri, g, y);
+
+  // 6d) Kontrastı aç: en koyu %2 siyah, en açık %2 beyaz olsun
+  const siraliDegerler = Array.from(gri).sort(function (a, b) { return a - b; });
+  const enKoyu = siraliDegerler[Math.floor(siraliDegerler.length * 0.02)];
+  const enAcik = siraliDegerler[Math.floor(siraliDegerler.length * 0.98)];
+  const aralik = Math.max(1, enAcik - enKoyu);
+  for (let i = 0; i < gri.length; i++) {
+    gri[i] = Math.min(255, Math.max(0, (gri[i] - enKoyu) * 255 / aralik));
+  }
+
+  // 6e) Siyah-beyaza çevir (Otsu yöntemi en uygun eşiği kendisi bulur)
+  const esik = otsuEsigi(gri);
+  let beyazSayisi = 0;
+  for (let i = 0; i < gri.length; i++) {
+    if (gri[i] > esik) beyazSayisi++;
+  }
+
+  // 6f) Altyazı çoğunlukla koyu zemin üstünde açık renk yazıdır.
+  // Beyaz pikseller azınlıktaysa yazı beyazdır → ters çevir ki beyaz zemin üstünde siyah yazı olsun.
+  const tersCevir = beyazSayisi < gri.length / 2;
+  for (let i = 0; i < gri.length; i++) {
+    let beyazMi = gri[i] > esik;
+    if (tersCevir) beyazMi = !beyazMi;
+    const renk = beyazMi ? 255 : 0;
+    p[i * 4] = renk;
+    p[i * 4 + 1] = renk;
+    p[i * 4 + 2] = renk;
+    p[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(veri, 0, 0);
+  return onizlemeTuvali;
+}
+
+function kutuBulaniklastir(kaynak, g, y) {
+  const sonuc = new Float32Array(g * y);
+  for (let sat = 0; sat < y; sat++) {
+    for (let sut = 0; sut < g; sut++) {
+      let toplam = 0;
+      let adet = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const ys = sat + dy;
+          const xs = sut + dx;
+          if (ys >= 0 && ys < y && xs >= 0 && xs < g) {
+            toplam += kaynak[ys * g + xs];
+            adet++;
+          }
+        }
+      }
+      sonuc[sat * g + sut] = toplam / adet;
+    }
+  }
+  return sonuc;
+}
+
+// Otsu: parlaklık histogramını ikiye en iyi ayıran eşik değerini bulur
+function otsuEsigi(gri) {
+  const histogram = new Array(256).fill(0);
+  for (let i = 0; i < gri.length; i++) histogram[Math.round(gri[i])]++;
+
+  const toplamPiksel = gri.length;
+  let toplamParlaklik = 0;
+  for (let i = 0; i < 256; i++) toplamParlaklik += i * histogram[i];
+
+  let arkaPlanAdet = 0;
+  let arkaPlanToplam = 0;
+  let enIyiFark = 0;
+  let enIyiEsik = 128;
+  for (let t = 0; t < 256; t++) {
+    arkaPlanAdet += histogram[t];
+    if (arkaPlanAdet === 0) continue;
+    const onPlanAdet = toplamPiksel - arkaPlanAdet;
+    if (onPlanAdet === 0) break;
+    arkaPlanToplam += t * histogram[t];
+    const ort1 = arkaPlanToplam / arkaPlanAdet;
+    const ort2 = (toplamParlaklik - arkaPlanToplam) / onPlanAdet;
+    const fark = arkaPlanAdet * onPlanAdet * (ort1 - ort2) * (ort1 - ort2);
+    if (fark > enIyiFark) {
+      enIyiFark = fark;
+      enIyiEsik = t;
+    }
+  }
+  return enIyiEsik;
+}
+
+// ===== 7) YAZIYI OKUMA (OCR) =====
+okuDugmesi.addEventListener('click', okuVeCevir);
+
+async function okuVeCevir() {
+  if (!resim) return;
+  okuDugmesi.disabled = true;
+  try {
+    const tuval = goruntuyuHazirla();
+    const metin = await yaziyiOku(tuval);
+    if (!metin) {
+      durumYaz('Yazı bulunamadı. Çerçeveyi altyazıya daha yakın çiz ya da "Görüntüyü temizle"yi kapatıp dene.', 0, true);
+      return;
+    }
+    metinKutusu.value = metin;
+    await metniCevir(metin);
+  } catch (hata) {
+    console.error(hata);
+    durumYaz('Bir sorun oldu: ' + hata.message + ' (İnternet bağlantını kontrol et.)', 0, true);
+  } finally {
+    okuDugmesi.disabled = false;
+  }
+}
+
+async function iscisiHazirla() {
+  if (tesseractIscisi) return tesseractIscisi;
+  durumYaz('Okuma motoru hazırlanıyor (ilk seferde birkaç saniye sürer)…', 5);
+  tesseractIscisi = await Tesseract.createWorker('eng', 1, {
+    logger: function (m) {
+      if (m.status === 'recognizing text') {
+        durumYaz('Yazı okunuyor…', 20 + Math.round(m.progress * 60));
+      } else if (m.status && m.status.indexOf('loading') === 0) {
+        durumYaz('Okuma motoru yükleniyor…', 5 + Math.round((m.progress || 0) * 15));
+      }
+    }
+  });
+  // 6 = "tek bir metin bloğu" modu; iki satırlık altyazıya uygun
+  await tesseractIscisi.setParameters({ tessedit_pageseg_mode: '6' });
+  return tesseractIscisi;
+}
+
+async function yaziyiOku(tuval) {
+  const isci = await iscisiHazirla();
+  durumYaz('Yazı okunuyor…', 20);
+  const sonuc = await isci.recognize(tuval);
+  return metniDuzelt(sonuc.data.text);
+}
+
+// OCR'ın sık yaptığı küçük hataları toparlar
+function metniDuzelt(hamMetin) {
+  return hamMetin
+    .replace(/\|/g, 'I')                 // dikey çizgi çoğu zaman büyük I harfidir
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[^A-Za-z0-9.,!?'"\-:;()\s]/g, '') // altyazıda olmayacak tuhaf işaretleri at
+    .split('\n')
+    .map(function (satir) { return satir.trim(); })
+    .filter(function (satir) { return satir.length > 1; }) // tek harflik gürültü satırlarını at
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// ===== 8) ÇEVİRİ =====
+yenidenCevirDugmesi.addEventListener('click', function () {
+  const metin = metinKutusu.value.trim();
+  if (metin) metniCevir(metin);
+});
+
+async function metniCevir(metin) {
+  durumYaz('Çevriliyor…', 85);
+  sonucKarti.classList.remove('gizli');
+  kelimeleriGoster(metin);
+  ceviriYazisi.classList.remove('hata');
+  ceviriYazisi.textContent = '…';
+  try {
+    const cevap = await ceviriIste(metin);
+    ceviriYazisi.textContent = cevap.ceviri;
+    durumYaz('Bitti ✓', 100);
+  } catch (hata) {
+    ceviriYazisi.classList.add('hata');
+    ceviriYazisi.textContent = 'Çeviri alınamadı: ' + hata.message;
+    durumYaz('', 0);
+  }
+  sonucKarti.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Çeviri servisine sorar; {ceviri, digerleri} döndürür
+async function ceviriIste(metin) {
+  const adres = CEVIRI_ADRESI + '?q=' + encodeURIComponent(metin) + '&langpair=' + encodeURIComponent(DIL_CIFTI);
+  const yanit = await fetch(adres);
+  if (!yanit.ok) throw new Error('servis yanıt vermedi (' + yanit.status + ')');
+  const veri = await yanit.json();
+  const ceviri = htmlKodunuCoz(veri.responseData.translatedText || '');
+  if (veri.responseStatus !== 200 || ceviri.indexOf('MYMEMORY WARNING') !== -1) {
+    throw new Error('günlük ücretsiz çeviri sınırı dolmuş olabilir, yarın tekrar dene');
+  }
+
+  // Alternatif çeviriler (kelime balonunda gösterilir)
+  const digerleri = [];
+  (veri.matches || []).forEach(function (eslesme) {
+    const aday = htmlKodunuCoz(eslesme.translation || '').trim();
+    const ayni = aday.toLocaleLowerCase('tr') === ceviri.toLocaleLowerCase('tr');
+    if (aday && !ayni && digerleri.indexOf(aday) === -1 && digerleri.length < 3) {
+      digerleri.push(aday);
+    }
+  });
+  return { ceviri: ceviri, digerleri: digerleri };
+}
+
+// Servis bazen "&#39;" gibi kodlar döndürür; bunları normal karaktere çevirir
+function htmlKodunuCoz(yazi) {
+  const kutu = document.createElement('textarea');
+  kutu.innerHTML = yazi;
+  return kutu.value;
+}
+
+// ===== 9) KELİMEYE DOKUNUNCA ÇEVİRİ BALONU =====
+function kelimeleriGoster(metin) {
+  kelimeAlani.innerHTML = '';
+  metin.split(' ').forEach(function (parca) {
+    const temizKelime = parca.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '');
+    if (!temizKelime) {
+      kelimeAlani.appendChild(document.createTextNode(parca + ' '));
+      return;
+    }
+    const span = document.createElement('span');
+    span.className = 'kelime';
+    span.textContent = parca;
+    span.addEventListener('click', function () { kelimeyiCevir(temizKelime, span); });
+    kelimeAlani.appendChild(span);
+    kelimeAlani.appendChild(document.createTextNode(' '));
+  });
+}
+
+async function kelimeyiCevir(kelime, span) {
+  document.querySelectorAll('.kelime.secili').forEach(function (k) { k.classList.remove('secili'); });
+  span.classList.add('secili');
+
+  const anahtar = kelime.toLowerCase();
+  balonIngilizce.textContent = kelime;
+  balonTurkce.textContent = '…';
+  balonDiger.textContent = '';
+  balon.classList.remove('gizli');
+
+  try {
+    let cevap = kelimeOnbellegi.get(anahtar);
+    if (!cevap) {
+      cevap = await ceviriIste(anahtar);
+      kelimeOnbellegi.set(anahtar, cevap);
+    }
+    balonTurkce.textContent = cevap.ceviri;
+    balonDiger.textContent = cevap.digerleri.length ? 'Diğer anlamlar: ' + cevap.digerleri.join(', ') : '';
+  } catch (hata) {
+    balonTurkce.textContent = 'Çeviri alınamadı: ' + hata.message;
+  }
+}
+
+document.getElementById('balonKapat').addEventListener('click', function () {
+  balon.classList.add('gizli');
+  document.querySelectorAll('.kelime.secili').forEach(function (k) { k.classList.remove('secili'); });
+});
+
+// ===== 10) YARDIMCILAR =====
+function durumYaz(yazi, yuzde, hataMi) {
+  durumYazisi.textContent = yazi;
+  durumYazisi.classList.toggle('hata', !!hataMi);
+  ilerlemeCubugu.style.width = yuzde + '%';
+}
+
+// ===== 11) TELEFONA KURULABİLMESİ İÇİN SERVICE WORKER (arka plan yardımcısı) =====
+// Yalnızca https:// ya da localhost üzerinde çalışır; dosyaya çift tıklayınca sessizce atlanır.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(function (hata) {
+    console.warn('Service worker kaydedilemedi:', hata);
+  });
+}
+</script>
+</body>
+</html>
